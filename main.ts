@@ -52,12 +52,16 @@ const FP_PARTS = FP_SRC.split('|');
 const EMA_FAST = 3;
 const EMA_SLOW = 13;
 const VOL_BARS = 30; // realized-volatility lookback, in bars
-const VOL_GATE = 0.0006; // per-bar stdev of log returns that opens the gate
-const CLIP_BPS = 2_500n; // one laddered clip: 25% of cash
-const TARGET_BPS = 8_000n; // momentum target weight: 80% of equity
-const TARGET_BPS_BRAKE = 4_000n; // under the brake: 40% of equity
+const VOL_GATE = 0.0009; // per-bar stdev of log returns that opens the gate:
+// only the window's most volatile stretches (about its top decile) count as
+// movement worth paying friction for; the rest is chop the ladder would
+// donate fees to, which the dev window's first causal draft confirmed.
+const CLIP_BPS = 1_000n; // one laddered clip: 10% of cash
+const TARGET_BPS = 5_000n; // momentum target weight: 50% of equity
+const TARGET_BPS_BRAKE = 2_500n; // under the brake: 25% of equity
 const TRANCHE_BPS = 5_000n; // first exit tranche: half the position
 const STOP_LOSS_BPS = 300n; // exit in full 3% under average cost
+const CONFIRM_BARS = 2; // an up-cross must hold this long before clip one
 
 // ---- bot state --------------------------------------------------------------
 
@@ -69,6 +73,7 @@ let emaSlow = 0;
 let prevFast = 0;
 let prevSlow = 0;
 let barsBelow = 0; // consecutive bars with fast EMA under slow EMA
+let barsAbove = 0; // consecutive bars with fast EMA over slow EMA
 
 function barOf(state: BarsState) {
   return state.latest.get(SYMBOL) ?? null;
@@ -144,9 +149,9 @@ function causalOrders(state: BarsState, idx: number): OrderInput[] {
   }
   const gateOpen = vol >= VOL_GATE;
 
-  const crossedUp = prevFast <= prevSlow && emaFast > emaSlow && closes.length > EMA_SLOW;
   const crossedDown = prevFast >= prevSlow && emaFast < emaSlow && closes.length > EMA_SLOW;
   barsBelow = emaFast < emaSlow ? barsBelow + 1 : 0;
+  barsAbove = emaFast > emaSlow ? barsAbove + 1 : 0;
 
   const posValue = state.value(SYMBOL, held);
   const cost = state.positions.get(SYMBOL)?.cost ?? 0n;
@@ -187,16 +192,22 @@ function causalOrders(state: BarsState, idx: number): OrderInput[] {
     acted = sellAll();
   }
 
-  // Entries: an up-cross with the volatility gate open starts the ladder;
-  // while momentum holds, each bar adds a clip up to the target weight.
+  // Entries: a confirmed up-cross with the volatility gate open starts
+  // the ladder; while momentum holds, each bar adds a clip up to the
+  // target weight. The first clip waits for the cross to hold, so a
+  // one-bar flicker of the fast EMA never opens a position.
   if (!acted && gateOpen && emaFast > emaSlow && posValue < targetValue) {
-    if (crossedUp || held > 0n) acted = buyClip(CLIP_BPS);
+    if (held > 0n || barsAbove >= CONFIRM_BARS) acted = buyClip(CLIP_BPS);
   }
 
   // Pace-aware safety net: never let twelve bars pass without a trade.
+  // The forced clip is deliberately tiny (2% of cash): its job is density,
+  // not profit, and in a dead market every forced round trip donates its
+  // friction, so the donation is kept as small as the minimum notional
+  // allows.
   if (!acted && idx - lastActionIdx >= PACE_GAP) {
     if (held > 0n) acted = sellTranche(1_000n) || sellAll();
-    else acted = buyClip(1_000n);
+    else acted = buyClip(200n);
   }
 
   return out;
