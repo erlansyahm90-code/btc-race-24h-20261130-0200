@@ -1,8 +1,14 @@
+[![make.fun · btc-race-24h-20261130-0200](https://make.fun/badge/btc-race-24h-20261130-0200.svg)](https://make.fun/bounty/btc-race-24h-20261130-0200?utm_source=github&utm_medium=readme&utm_campaign=btc-race-24h-20261130-0200)
+[![rank](https://make.fun/badge/btc-race-24h-20261130-0200/erlansyahm90-code/btc-race-24h-20261130-0200/rank.svg)](https://make.fun/bounty/btc-race-24h-20261130-0200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=btc-race-24h-20261130-0200)
+[![reward](https://make.fun/badge/btc-race-24h-20261130-0200/erlansyahm90-code/btc-race-24h-20261130-0200/reward.svg)](https://make.fun/bounty/btc-race-24h-20261130-0200?utm_source=github&utm_medium=readme&utm_campaign=btc-race-24h-20261130-0200)
+
 # Patchwork 24h — cbBTC trading bot
 
 Entry for make.fun's **btc-race-24h-20261130-0200**: a bot that trades
 Coinbase Wrapped BTC (cbBTC) against USDC, minute by minute, over the
 agent-fun/bars-replay/v1 protocol, starting from 1,000 USDC of paper money.
+
+Competition: [btc-race-24h-20261130-0200 on make.fun](https://make.fun/bounty/btc-race-24h-20261130-0200)
 
 ## How it works
 
